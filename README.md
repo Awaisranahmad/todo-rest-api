@@ -246,11 +246,13 @@ Automated tests run with Node's built-in test runner — no database needed:
 npm test
 ```
 
-21 tests cover the error middleware (CastError → 400, ValidationError → 400,
+29 tests cover the error middleware (CastError → 400, ValidationError → 400,
 explicit `statusCode` honoured, stack trace hidden outside development),
 the Todo schema validation (required fields, min lengths, trimming),
 the `asyncHandler` wrapper, the `createTodo` 400 regression (missing
-title/description used to answer 500), and the server wiring (the `/todos`
+title/description used to answer 500), the input-type validation
+(`completed: "false"` rejected, object/whitespace titles rejected, empty
+PUT is a 400, updates send only the provided fields), and the server wiring (the `/todos`
 router mounted once, error handler registered after the routes).
 
 This API was also tested using Postman. The following scenarios were verified:
@@ -281,6 +283,22 @@ The API uses a Centralized Error Handling Middleware to catch all errors in one 
 <img width="941" height="1007" alt="Screenshot 2026-08-03 202529" src="https://github.com/user-attachments/assets/c85ba5e4-9a30-4e0b-86cc-caff10eadc5f" />
 
 ## Changelog
+
+### 2026-12-14 — Strict input validation on create/update + tests
+- **Fixed:** `POST /todos` with `completed: "false"` (a string) stored
+  `completed: true`, because a non-empty string is truthy. `completed` must
+  now be a real boolean (`true`/`false`), otherwise the API answers 400.
+- **Fixed:** `title`/`description` were not type-checked, so an object value
+  such as `{"$gt": ""}` reached Mongoose and a whitespace-only title passed
+  the controller check. Both fields must now be non-empty strings (they are
+  trimmed before saving); length rules stay in the schema.
+- **Fixed:** `PUT /todos/:id` with an empty body answered 200
+  "Todo updated successfully" although nothing changed. It now answers 400,
+  and an update only sends the fields actually provided (unknown fields are
+  dropped, `completed: false` is kept as a real value).
+- **Added:** 8 tests for the above (21 → 29 total, `npm test`, no database
+  needed). The new tests fail against the old controller, so they guard the
+  bugs they were written for.
 
 ### 2026-11-23 — Error handling actually wired up + tests
 - **Fixed:** the centralized error middleware was required in `server.js`
